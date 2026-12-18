@@ -476,6 +476,10 @@ html[data-theme="light"] .card:hover { box-shadow: 0 8px 22px rgba(60,55,30,.10)
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 21V9"/><path d="M12 9C12 5 9 3 5 3c0 4 3 6 7 6Z"/><path d="M12 13c0-3.5 3-5.5 7-5.5 0 3.5-3 5.5-7 5.5Z"/><path d="M12 21c-2.5 0-4-1.5-4-3.5 2.5 0 4 1.5 4 3.5Zm0 0c2.5 0 4-1.5 4-3.5-2.5 0-4 1.5-4 3.5Z"/></svg>
     <span>Roots</span>
   </button>
+  <button data-tab="poetry" aria-label="Poetry">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5a2 2 0 0 1 2-2h9l5 5v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2Z"/><path d="M8 12h8M8 16h5M8 8h3"/></svg>
+    <span>Poetry</span>
+  </button>
   <button data-tab="browse" aria-label="Browse">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
     <span>Browse</span>
@@ -1818,6 +1822,88 @@ async function renderQuranRoot(root) {
   draw();
 }
 
+// ---- poetry ----
+// How the Arabs used the word, not just what it means. The pack lives on the desktop
+// server, so the browser build says so plainly instead of pretending.
+let poetryState = null;
+async function poetryStatus() {
+  try {
+    const r = await fetch("/poetry/status");
+    const ct = r.headers.get("content-type") || "";
+    if (!ct.includes("json")) return null;
+    return await r.json();
+  } catch (e) { return null; }
+}
+
+function renderPoetry() {
+  const c = $("#content");
+  c.innerHTML = `
+    <div class="head"><h1>Poetry</h1><div class="sub">How the Arabs used a word, from the Jahili poets to the Ottomans</div></div>
+    <div class="searchbox">
+      <input id="pquery" placeholder="اكتب كلمة… type a word" autocomplete="off" spellcheck="false">
+      <button class="btn" id="pgo">Search</button>
+    </div>
+    <div id="pbody" class="muted" style="margin-top:14px">Checking the poetry pack…</div>`;
+  $("#pgo").addEventListener("click", () => runPoetry($("#pquery").value));
+  $("#pquery").addEventListener("keydown", (e) => { if (e.key === "Enter") runPoetry($("#pquery").value); });
+  (async () => {
+    const st = await poetryStatus();
+    const body = $("#pbody");
+    if (!st) {
+      body.innerHTML = `<div class="card">Poetry search needs the desktop app. In the browser, the dictionary and Quran still work.</div>`;
+      return;
+    }
+    if (!st.ready && !st.packPresent) {
+      body.innerHTML = `<div class="card">
+        <b>Download the poetry pack</b>
+        <div class="muted" style="margin:6px 0 10px">75,041 poems from the classical eras, ${st.packMB || 15} MB, downloaded once and searched offline.</div>
+        <button class="btn" id="pdl">Download pack</button>
+        <div id="pdlmsg" class="muted" style="margin-top:8px"></div>
+      </div>`;
+      $("#pdl").addEventListener("click", async () => {
+        const msg = $("#pdlmsg");
+        msg.textContent = "Downloading…";
+        try {
+          const r = await fetch("/poetry/download", { method: "POST" });
+          const d = await r.json();
+          if (!r.ok) throw new Error(d.error || "download failed");
+          msg.textContent = "Ready: " + d.poems.toLocaleString() + " poems indexed.";
+          renderPoetry();
+        } catch (e) { msg.textContent = "Could not download: " + e.message; }
+      });
+      return;
+    }
+    body.innerHTML = st.ready
+      ? `<div class="muted">${st.poems.toLocaleString()} poems ready. Search any Arabic word.</div>`
+      : `<div class="muted">Pack present, index builds on the first search (about five seconds).</div>`;
+  })();
+}
+
+async function runPoetry(q) {
+  const body = $("#pbody");
+  const query = (q || "").trim();
+  if (!query) return;
+  body.innerHTML = `<div class="muted">Searching…</div>`;
+  try {
+    const r = await fetch("/poetry/search?q=" + encodeURIComponent(query) + "&limit=25");
+    const d = await r.json();
+    if (!r.ok) { body.innerHTML = `<div class="card">${esc(d.error || "search failed")}</div>`; return; }
+    if (!d.total) { body.innerHTML = `<div class="card">No poem in the pack uses <b>${esc(query)}</b>. Try the bare root or another form.</div>`; return; }
+    const eras = Object.entries(d.eras || {}).sort((a, b) => b[1] - a[1]).slice(0, 4)
+      .map(([e, n]) => `<span class="chip">${esc(e)} · ${n}</span>`).join(" ");
+    body.innerHTML = `
+      <div class="muted" style="margin-bottom:10px">${d.total.toLocaleString()} poems use <b>${esc(query)}</b> ${eras}</div>
+      ${d.results.map(p => `
+        <div class="card" style="margin-bottom:10px">
+          <div class="ar" style="font-size:1.15rem;line-height:2;direction:rtl;text-align:right">${esc(p.snippet)}</div>
+          <div class="muted" style="margin-top:8px">${esc(p.poet || "unknown poet")} · ${esc(p.meter || "")} · ${esc(p.era || "")}</div>
+          ${p.url ? `<a class="muted" href="${esc(p.url)}" target="_blank" rel="noopener" style="font-size:.85rem">open the full poem</a>` : ""}
+        </div>`).join("")}`;
+  } catch (e) {
+    body.innerHTML = `<div class="card">Search failed: ${esc(e.message)}</div>`;
+  }
+}
+
 // ---- tabs ----
 document.querySelectorAll(".tabs button").forEach(b => b.addEventListener("click", () => {
   document.querySelectorAll(".tabs button").forEach(x => x.classList.remove("active"));
@@ -1827,6 +1913,7 @@ document.querySelectorAll(".tabs button").forEach(b => b.addEventListener("click
   else if (tab === "quran") renderQuran();
   else if (tab === "roots") renderRoots();
   else if (tab === "browse") renderBrowse();
+  else if (tab === "poetry") renderPoetry();
   else renderWords();
 }));
 (async () => {

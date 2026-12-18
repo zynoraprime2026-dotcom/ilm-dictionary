@@ -37,6 +37,34 @@ function createServer() {
     else req.pipe(upstream);
   });
 
+  // ---- poetry ----
+  // The pack is a one-time download; the index is built on first search and kept in memory.
+  const poetry = require('./lib/poetry');
+  const PACK_URL = process.env.POETRY_PACK_URL || 'https://github.com/zynoraprime2026-dotcom/ilm-dictionary/releases/download/poetry-pack-v1/poems.jsonl.gz';
+
+  app.get('/poetry/status', (req, res) => res.json({ ...poetry.status(), downloadUrl: PACK_URL }));
+
+  app.post('/poetry/download', async (req, res) => {
+    try {
+      const out = await poetry.download(PACK_URL);
+      await poetry.load();
+      res.json({ ok: true, ...poetry.status(), bytes: out.bytes });
+    } catch (e) {
+      res.status(502).json({ error: String(e.message || e) });
+    }
+  });
+
+  app.get('/poetry/search', async (req, res) => {
+    try {
+      await poetry.load();
+      const st = poetry.status();
+      if (!st.ready) return res.status(409).json({ error: 'poetry pack not downloaded', status: st, downloadUrl: PACK_URL });
+      res.json(poetry.search(String(req.query.q || ''), { limit: req.query.limit }));
+    } catch (e) {
+      res.status(500).json({ error: String(e.message || e) });
+    }
+  });
+
   app.use(express.static(path.join(__dirname, 'public'), { etag: true, maxAge: 0 }));
   app.get('*', (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
   return app;

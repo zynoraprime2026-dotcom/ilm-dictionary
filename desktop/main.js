@@ -1,5 +1,8 @@
 // Desktop shell: one window, one local server, no remote page loading.
 const { app, BrowserWindow, Menu, shell } = require('electron');
+// The poetry pack is a one-time download that belongs to the user, not to the install
+// folder, so it survives updates: keep it in the app's user data directory.
+process.env.POETRY_PACK = require('path').join(app.getPath('userData'), 'poems.jsonl.gz');
 const path = require('path');
 const { start } = require('./server');
 
