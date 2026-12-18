@@ -930,7 +930,8 @@ async function translitLookup(q) {
 }
 
 // ---------- audio pronunciation ----------
-const API_BASE = "https://ilm-api.vercel.app/web";
+const DESKTOP = (location.hostname === "127.0.0.1" || location.hostname === "localhost") && location.port === "7373";
+const API_BASE = window.ILM_API_BASE || (DESKTOP ? location.origin + "/web" : "https://ilm-api.vercel.app/web");
 const AUDIO_CACHE = new Map(); // word -> object URL of the fetched MP3
 let currentAudio = null;
 let arVoice = null;
