@@ -1,0 +1,22 @@
+{
+  "name": "ilm-dictionary-desktop",
+  "productName": "Ilm Dictionary",
+  "version": "1.0.0",
+  "description": "Arabic dictionary and study workspace for Windows",
+  "main": "main.js",
+  "author": "Abdul Rahim (Al-Haqq Digital)",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "serve": "node server.js",
+    "build:win": "node scripts/build-win.js",
+    "sync": "node scripts/sync-web.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2"
+  },
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-packager": "^17.1.2"
+  }
+}
