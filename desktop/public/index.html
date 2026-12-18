@@ -1892,12 +1892,13 @@ async function runPoetry(q) {
     if (!d.total) { body.innerHTML = `<div class="card">No poem in the pack uses <b>${esc(query)}</b>. Try the bare root or another form.</div>`; return; }
     const eras = Object.entries(d.eras || {}).sort((a, b) => b[1] - a[1]).slice(0, 4)
       .map(([e, n]) => `<span class="chip">${esc(e)} · ${n}</span>`).join(" ");
+    const rootLine = d.root ? ` · root <b>${esc(d.root)}</b>: ${d.byRoot.toLocaleString()} poems across every form` : "";
     body.innerHTML = `
-      <div class="muted" style="margin-bottom:10px">${d.total.toLocaleString()} poems use <b>${esc(query)}</b> ${eras}</div>
+      <div class="muted" style="margin-bottom:10px">${d.total.toLocaleString()} poems use <b>${esc(query)}</b> (${d.byWord.toLocaleString()} as written)${rootLine} ${eras}</div>
       ${d.results.map(p => `
         <div class="card" style="margin-bottom:10px">
           <div class="ar" style="font-size:1.15rem;line-height:2;direction:rtl;text-align:right">${esc(p.snippet)}</div>
-          <div class="muted" style="margin-top:8px">${esc(p.poet || "unknown poet")} · ${esc(p.meter || "")} · ${esc(p.era || "")}</div>
+          <div class="muted" style="margin-top:8px">${esc(p.poet || "unknown poet")} · ${esc(p.meter || "")} · ${esc(p.era || "")}${p.byRoot ? " · other form of the root" : ""}</div>
           ${p.url ? `<a class="muted" href="${esc(p.url)}" target="_blank" rel="noopener" style="font-size:.85rem">open the full poem</a>` : ""}
         </div>`).join("")}`;
   } catch (e) {

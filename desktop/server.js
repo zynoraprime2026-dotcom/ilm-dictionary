@@ -40,13 +40,14 @@ function createServer() {
   // ---- poetry ----
   // The pack is a one-time download; the index is built on first search and kept in memory.
   const poetry = require('./lib/poetry');
-  const PACK_URL = process.env.POETRY_PACK_URL || 'https://github.com/zynoraprime2026-dotcom/ilm-dictionary/releases/download/poetry-pack-v1/poems.jsonl.gz';
+  const PACK_URL = process.env.POETRY_PACK_URL || 'https://github.com/zynoraprime2026-dotcom/ilm-dictionary/releases/download/poetry-pack-v2/poems.jsonl.gz';
+  const ROOTS_URL = process.env.POETRY_ROOTS_URL || 'https://github.com/zynoraprime2026-dotcom/ilm-dictionary/releases/download/poetry-pack-v2/roots.jsonl.gz';
 
-  app.get('/poetry/status', (req, res) => res.json({ ...poetry.status(), downloadUrl: PACK_URL }));
+  app.get('/poetry/status', (req, res) => res.json({ ...poetry.status(), downloadUrl: PACK_URL, rootsUrl: ROOTS_URL }));
 
   app.post('/poetry/download', async (req, res) => {
     try {
-      const out = await poetry.download(PACK_URL);
+      const out = await poetry.download(PACK_URL, ROOTS_URL);
       await poetry.load();
       res.json({ ok: true, ...poetry.status(), bytes: out.bytes });
     } catch (e) {
