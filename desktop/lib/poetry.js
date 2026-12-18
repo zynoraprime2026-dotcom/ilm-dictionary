@@ -48,6 +48,12 @@ async function load() {
       state.loading = null;
       return state;
     }
+    // A pack from an earlier version has the poems but no root table. Fetch the missing
+    // piece quietly instead of leaving root search silently off.
+    if (!fs.existsSync(rootsPath())) {
+      const url = process.env.POETRY_ROOTS_URL || 'https://github.com/zynoraprime2026-dotcom/ilm-dictionary/releases/download/poetry-pack-v2/roots.jsonl.gz';
+      try { await fetchTo(url, rootsPath()); } catch (e) { /* word search still works */ }
+    }
     const t0 = Date.now();
     const poems = [];
     const index = new Map();
