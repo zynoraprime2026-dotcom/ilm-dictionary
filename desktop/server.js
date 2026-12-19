@@ -85,17 +85,22 @@ function createServer() {
   app.get('/dict/root', async (req, res) => {
     try {
       const poetry = require('./lib/poetry');
-      await poetry.load();
+      // The poetry pack is optional here: Lane must answer even on a machine that never
+      // downloaded a single poem, so the root table is only a convenience.
+      try { await poetry.load(); } catch (e) { /* word search falls back to the bare form */ }
       await lexicon.load();
-      const q = poetry.norm(String(req.query.root || req.query.q || ''));
+      const norm = (t) => String(t).replace(/[\u064B-\u0652\u0670\u0640]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/\s+/g, ' ').trim();
+      const q = norm(req.query.root || req.query.q || '');
       if (!q) return res.status(400).json({ error: 'give a root or a word' });
-      let root = q;
-      if (!lexicon.state.entries.has(q)) {
-        const viaPoetry = poetry.state.roots.get(q) || poetry.state.roots.get(q.replace(/^(وال|بال|كال|فال|ال|لل)/, ''));
+      const bare = q.replace(/^(وال|بال|كال|فال|ال|لل)/, '');
+      let root = null;
+      if (lexicon.state.entries.has(q)) root = q;
+      else if (lexicon.state.entries.has(bare)) root = bare;
+      else if (poetry.state.ready) {
+        const viaPoetry = poetry.state.roots.get(q) || poetry.state.roots.get(bare);
         if (viaPoetry && lexicon.state.entries.has(viaPoetry)) root = viaPoetry;
-        else if (q.length === 3 && lexicon.state.entries.has(q)) root = q;
-        else return res.status(404).json({ error: 'Lane has no entry for ' + q, tried: root });
       }
+      if (!root) return res.status(404).json({ error: 'Lane has no entry for ' + q, tried: [q, bare] });
       const text = lexicon.entry(root);
       res.json({ query: q, root, chars: text ? text.length : 0, entry: text, ready: lexicon.state.ready });
     } catch (e) { res.status(500).json({ error: String(e.message || e) }); }
