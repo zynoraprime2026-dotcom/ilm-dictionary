@@ -480,6 +480,10 @@ html[data-theme="light"] .card:hover { box-shadow: 0 8px 22px rgba(60,55,30,.10)
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5a2 2 0 0 1 2-2h9l5 5v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2Z"/><path d="M8 12h8M8 16h5M8 8h3"/></svg>
     <span>Poetry</span>
   </button>
+  <button data-tab="lexicon" aria-label="Lexicon">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z"/></svg>
+    <span>Lexicon</span>
+  </button>
   <button data-tab="browse" aria-label="Browse">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
     <span>Browse</span>
@@ -1823,6 +1827,76 @@ async function renderQuranRoot(root) {
   draw();
 }
 
+// ---- Lane's Lexicon ----
+// The classical dictionary, by root. Lane is the deepest English treatment of Arabic and
+// the reason this app can explain a word rather than just translate it.
+async function dictStatus() {
+  try {
+    const r = await fetch("/dict/status");
+    if (!((r.headers.get("content-type") || "").includes("json"))) return null;
+    return await r.json();
+  } catch (e) { return null; }
+}
+
+function renderLexicon() {
+  const c = $("#content");
+  c.innerHTML = `
+    <div class="head"><h1>Lexicon</h1><div class="sub">Lane's Arabic-English Lexicon, every meaning of a root</div></div>
+    <div class="searchbox">
+      <input id="lquery" placeholder="جذر أو كلمة… a root or any word" autocomplete="off" spellcheck="false">
+      <button class="btn" id="lgo">Look up</button>
+    </div>
+    <div id="lbody" class="muted" style="margin-top:14px">Checking the lexicon…</div>`;
+  $("#lgo").addEventListener("click", () => runLexicon($("#lquery").value));
+  $("#lquery").addEventListener("keydown", (e) => { if (e.key === "Enter") runLexicon($("#lquery").value); });
+  (async () => {
+    const st = await dictStatus();
+    const body = $("#lbody");
+    if (!st) { body.innerHTML = `<div class="card">Lane's Lexicon needs the desktop app.</div>`; return; }
+    if (!st.packPresent) {
+      body.innerHTML = `<div class="card">
+        <b>Download Lane's Lexicon</b>
+        <div class="muted" style="margin:6px 0 10px">5,062 root entries, 25 million characters, ${st.packMB || 9} MB, downloaded once.</div>
+        <button class="btn" id="ldl">Download lexicon</button>
+        <div id="ldlmsg" class="muted" style="margin-top:8px"></div></div>`;
+      $("#ldl").addEventListener("click", async () => {
+        const msg = $("#ldlmsg"); msg.textContent = "Downloading…";
+        try {
+          const r = await fetch("/dict/download", { method: "POST" });
+          const d = await r.json();
+          if (!r.ok) throw new Error(d.error || "download failed");
+          msg.textContent = "Ready: " + d.entries.toLocaleString() + " roots.";
+          renderLexicon();
+        } catch (e) { msg.textContent = "Could not download: " + e.message; }
+      });
+      return;
+    }
+    body.innerHTML = `<div class="muted">${(st.entries || 0).toLocaleString()} roots ready. Type a word and the app finds its root.</div>`;
+  })();
+}
+
+async function runLexicon(q) {
+  const body = $("#lbody");
+  const query = (q || "").trim();
+  if (!query) return;
+  body.innerHTML = `<div class="muted">Looking up…</div>`;
+  try {
+    const r = await fetch("/dict/root?q=" + encodeURIComponent(query));
+    const d = await r.json();
+    if (r.status === 404) { body.innerHTML = `<div class="card">Lane has no entry for <b>${esc(query)}</b>. Try the bare root.</div>`; return; }
+    if (!r.ok) { body.innerHTML = `<div class="card">${esc(d.error || "lookup failed")}</div>`; return; }
+    body.innerHTML = `
+      <div class="card">
+        <div class="row-between">
+          <div><b class="ar" style="font-size:1.4rem;direction:rtl">${esc(d.root)}</b>
+            <span class="muted" style="margin-left:8px">root of ${esc(d.query)}</span></div>
+          <span class="muted small">${(d.chars || 0).toLocaleString()} characters · Lane</span>
+        </div>
+        <div style="margin-top:10px;line-height:1.75;max-height:60vh;overflow:auto;white-space:pre-wrap">${esc(d.entry || "")}</div>
+      </div>`;
+  } catch (e) { body.innerHTML = `<div class="card">Lookup failed: ${esc(e.message)}</div>`; }
+}
+
 // ---- poetry ----
 // How the Arabs used the word, not just what it means. The pack lives on the desktop
 // server, so the browser build says so plainly instead of pretending.
@@ -1916,6 +1990,7 @@ document.querySelectorAll(".tabs button").forEach(b => b.addEventListener("click
   else if (tab === "roots") renderRoots();
   else if (tab === "browse") renderBrowse();
   else if (tab === "poetry") renderPoetry();
+  else if (tab === "lexicon") renderLexicon();
   else renderWords();
 }));
 (async () => {

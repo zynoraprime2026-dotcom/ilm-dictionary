@@ -66,6 +66,41 @@ function createServer() {
     }
   });
 
+  // ---- Lane's Lexicon ----
+  const lexicon = require('./lib/lexicon');
+  const LANE_URL = process.env.LANE_PACK_URL || 'https://github.com/zynoraprime2026-dotcom/ilm-dictionary/releases/download/lane-pack-v1/lane.jsonl.gz';
+
+  app.get('/dict/status', (req, res) => res.json({ ...lexicon.status(), downloadUrl: LANE_URL }));
+
+  app.post('/dict/download', async (req, res) => {
+    try {
+      const bytes = await lexicon.download(LANE_URL);
+      await lexicon.load();
+      res.json({ ok: true, ...lexicon.status(), bytes });
+    } catch (e) { res.status(502).json({ error: String(e.message || e) }); }
+  });
+
+  // A word resolves to its root through the poetry table, so the same input works
+  // whether the owner types كَتَبَ, الكتاب or the bare root.
+  app.get('/dict/root', async (req, res) => {
+    try {
+      const poetry = require('./lib/poetry');
+      await poetry.load();
+      await lexicon.load();
+      const q = poetry.norm(String(req.query.root || req.query.q || ''));
+      if (!q) return res.status(400).json({ error: 'give a root or a word' });
+      let root = q;
+      if (!lexicon.state.entries.has(q)) {
+        const viaPoetry = poetry.state.roots.get(q) || poetry.state.roots.get(q.replace(/^(وال|بال|كال|فال|ال|لل)/, ''));
+        if (viaPoetry && lexicon.state.entries.has(viaPoetry)) root = viaPoetry;
+        else if (q.length === 3 && lexicon.state.entries.has(q)) root = q;
+        else return res.status(404).json({ error: 'Lane has no entry for ' + q, tried: root });
+      }
+      const text = lexicon.entry(root);
+      res.json({ query: q, root, chars: text ? text.length : 0, entry: text, ready: lexicon.state.ready });
+    } catch (e) { res.status(500).json({ error: String(e.message || e) }); }
+  });
+
   app.use(express.static(path.join(__dirname, 'public'), { etag: true, maxAge: 0 }));
   app.get('*', (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
   return app;
