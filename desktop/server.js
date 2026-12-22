@@ -70,7 +70,7 @@ function createServer() {
   const lexicon = require('./lib/lexicon');
   const LANE_URL = process.env.LANE_PACK_URL || 'https://github.com/zynoraprime2026-dotcom/ilm-dictionary/releases/download/lane-pack-v1/lane.jsonl.gz';
 
-  const LISAN_URL = process.env.LISAN_PACK_URL || 'https://github.com/zynoraprime2026-dotcom/ilm-dictionary/releases/download/lisan-pack-v2/lisan.jsonl.gz';
+  const LISAN_URL = process.env.LISAN_PACK_URL || 'https://github.com/zynoraprime2026-dotcom/ilm-dictionary/releases/download/lisan-pack-v3/lisan.jsonl.gz';
 
   app.get('/dict/status', (req, res) => res.json({ ...lexicon.status(), downloadUrl: LANE_URL, lisanUrl: LISAN_URL }));
 
