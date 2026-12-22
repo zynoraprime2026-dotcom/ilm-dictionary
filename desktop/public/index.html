@@ -1855,9 +1855,9 @@ function renderLexicon() {
     if (!st) { body.innerHTML = `<div class="card">Lane's Lexicon needs the desktop app.</div>`; return; }
     if (!st.packPresent) {
       body.innerHTML = `<div class="card">
-        <b>Download Lane's Lexicon</b>
-        <div class="muted" style="margin:6px 0 10px">5,062 root entries, 25 million characters, ${st.packMB || 9} MB, downloaded once.</div>
-        <button class="btn" id="ldl">Download lexicon</button>
+        <b>Download the dictionaries</b>
+        <div class="muted" style="margin:6px 0 10px">Lane's Lexicon (English, 5,062 roots) and Lisan al-Arab (Arabic, 9,072 roots), about 17 MB together, downloaded once.</div>
+        <button class="btn" id="ldl">Download dictionaries</button>
         <div id="ldlmsg" class="muted" style="margin-top:8px"></div></div>`;
       $("#ldl").addEventListener("click", async () => {
         const msg = $("#ldlmsg"); msg.textContent = "Downloading…";
@@ -1885,15 +1885,26 @@ async function runLexicon(q) {
     const d = await r.json();
     if (r.status === 404) { body.innerHTML = `<div class="card">Lane has no entry for <b>${esc(query)}</b>. Try the bare root.</div>`; return; }
     if (!r.ok) { body.innerHTML = `<div class="card">${esc(d.error || "lookup failed")}</div>`; return; }
-    body.innerHTML = `
-      <div class="card">
+    const dicts = d.dictionaries || {};
+    const section = (key) => {
+      const x = dicts[key];
+      if (!x || !x.text) return "";
+      const rtl = x.lang === "ar";
+      return `<div class="card" style="margin-bottom:12px">
         <div class="row-between">
-          <div><b class="ar" style="font-size:1.4rem;direction:rtl">${esc(d.root)}</b>
-            <span class="muted" style="margin-left:8px">root of ${esc(d.query)}</span></div>
-          <span class="muted small">${(d.chars || 0).toLocaleString()} characters · Lane</span>
+          <b>${esc(x.label)}</b>
+          <span class="muted small">${x.text.length.toLocaleString()} characters</span>
         </div>
-        <div style="margin-top:10px;line-height:1.75;max-height:60vh;overflow:auto;white-space:pre-wrap">${esc(d.entry || "")}</div>
+        <div style="margin-top:10px;line-height:1.9;max-height:55vh;overflow:auto;white-space:pre-wrap;${rtl ? "direction:rtl;text-align:right;font-size:1.05rem" : ""}">${esc(x.text)}</div>
       </div>`;
+    };
+    body.innerHTML = `
+      <div class="muted" style="margin-bottom:10px">
+        <b class="ar" style="font-size:1.35rem;direction:rtl">${esc(d.root)}</b>
+        <span style="margin-left:8px">root of ${esc(d.query)}</span>
+      </div>
+      ${section("lisan")}${section("lane")}
+      ${(!dicts.lane && !dicts.lisan) ? `<div class="card">No entry for this root in the downloaded dictionaries.</div>` : ""}`;
   } catch (e) { body.innerHTML = `<div class="card">Lookup failed: ${esc(e.message)}</div>`; }
 }
 

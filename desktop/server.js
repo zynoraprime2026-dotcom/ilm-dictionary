@@ -70,12 +70,14 @@ function createServer() {
   const lexicon = require('./lib/lexicon');
   const LANE_URL = process.env.LANE_PACK_URL || 'https://github.com/zynoraprime2026-dotcom/ilm-dictionary/releases/download/lane-pack-v1/lane.jsonl.gz';
 
-  app.get('/dict/status', (req, res) => res.json({ ...lexicon.status(), downloadUrl: LANE_URL }));
+  const LISAN_URL = process.env.LISAN_PACK_URL || 'https://github.com/zynoraprime2026-dotcom/ilm-dictionary/releases/download/lisan-pack-v2/lisan.jsonl.gz';
+
+  app.get('/dict/status', (req, res) => res.json({ ...lexicon.status(), downloadUrl: LANE_URL, lisanUrl: LISAN_URL }));
 
   app.post('/dict/download', async (req, res) => {
     try {
-      const bytes = await lexicon.download(LANE_URL);
-      await lexicon.load();
+      const bytes = await lexicon.download({ lane: LANE_URL, lisan: LISAN_URL });
+      await lexicon.loadAll();
       res.json({ ok: true, ...lexicon.status(), bytes });
     } catch (e) { res.status(502).json({ error: String(e.message || e) }); }
   });
@@ -88,21 +90,31 @@ function createServer() {
       // The poetry pack is optional here: Lane must answer even on a machine that never
       // downloaded a single poem, so the root table is only a convenience.
       try { await poetry.load(); } catch (e) { /* word search falls back to the bare form */ }
-      await lexicon.load();
+      await lexicon.loadAll();
       const norm = (t) => String(t).replace(/[\u064B-\u0652\u0670\u0640]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/\s+/g, ' ').trim();
       const q = norm(req.query.root || req.query.q || '');
       if (!q) return res.status(400).json({ error: 'give a root or a word' });
       const bare = q.replace(/^(وال|بال|كال|فال|ال|لل)/, '');
+      const has = (r) => lexicon.state.entries.lane.has(r) || lexicon.state.entries.lisan.has(r);
       let root = null;
-      if (lexicon.state.entries.has(q)) root = q;
-      else if (lexicon.state.entries.has(bare)) root = bare;
+      if (has(q)) root = q;
+      else if (has(bare)) root = bare;
       else if (poetry.state.ready) {
         const viaPoetry = poetry.state.roots.get(q) || poetry.state.roots.get(bare);
-        if (viaPoetry && lexicon.state.entries.has(viaPoetry)) root = viaPoetry;
+        if (viaPoetry && has(viaPoetry)) root = viaPoetry;
       }
-      if (!root) return res.status(404).json({ error: 'Lane has no entry for ' + q, tried: [q, bare] });
-      const text = lexicon.entry(root);
-      res.json({ query: q, root, chars: text ? text.length : 0, entry: text, ready: lexicon.state.ready });
+      if (!root) return res.status(404).json({ error: 'No classical entry for ' + q, tried: [q, bare] });
+      const lane = lexicon.entry('lane', root);
+      const lisan = lexicon.entry('lisan', root);
+      res.json({
+        query: q, root,
+        entry: lane, chars: lane ? lane.length : 0,
+        arabic: lisan, arabicChars: lisan ? lisan.length : 0,
+        dictionaries: {
+          lane: lane ? { label: lexicon.DICTS.lane.label, lang: 'en', text: lane } : null,
+          lisan: lisan ? { label: lexicon.DICTS.lisan.label, lang: 'ar', text: lisan } : null
+        }
+      });
     } catch (e) { res.status(500).json({ error: String(e.message || e) }); }
   });
 
